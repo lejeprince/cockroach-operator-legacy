@@ -35,6 +35,11 @@ func (d *deployer) Down() error {
 		return errors.New("flag cluster-name is not set")
 	}
 
+	if d.skipDown {
+		klog.Infof("not destroying openshift cluster '%s', it existed before this run", d.ClusterName)
+		return nil
+	}
+
 	// If we have a service account token defined make sure it exists
 	// otherwise check that the service account token that was
 	// created during the Up() func exists.
@@ -64,14 +69,14 @@ func (d *deployer) Down() error {
 	os.Setenv("GOOGLE_CREDENTIALS", d.getServiceAccountToken())
 	// we want to see the output so use process.ExecJUnit
 	if err := process.ExecJUnit("openshift-install", args, os.Environ()); err != nil {
-		klog.Fatalf("unable to destroy openshift cluster: %v", err)
+		klog.Errorf("unable to destroy openshift cluster: %v", err)
 		os.Unsetenv("GOOGLE_CREDENTIALS")
 		return err
 	}
 	os.Unsetenv("GOOGLE_CREDENTIALS")
 
 	if err := os.RemoveAll(baseDir); err != nil {
-		klog.Fatalf("unable to delete the base directory: %v", err)
+		klog.Errorf("unable to delete the base directory: %v", err)
 		return err
 	}
 
@@ -90,12 +95,12 @@ func (d *deployer) Down() error {
 	}
 
 	if err := process.ExecJUnit(gcloud, args, os.Environ()); err != nil {
-		klog.Fatalf("unable to remove service account: %v", err)
+		klog.Errorf("unable to remove service account: %v", err)
 		return err
 	}
 
 	if err := os.RemoveAll(d.getServiceAccountTokenDir()); err != nil {
-		klog.Fatalf("unable to delete the service account directory: %v", err)
+		klog.Errorf("unable to delete the service account directory: %v", err)
 		return err
 	}
 
